@@ -64,7 +64,7 @@ function route(){
  for(let el of all('.case'))el.hidden=el.id!==hash
  document.title=study?indexById.get(hash).querySelector('h1').textContent+' · Alejandro Gil Villar':'Alejandro Gil Villar · Data Scientist'
  if($('dialog').open)$('dialog').close()
- const target=['about','projects'].includes(hash)?$('#'+hash):$('#main')
+ const target=['about','projects','experience'].includes(hash)?$('#'+hash):$('#main')
  if(location.hash){target.tabIndex=-1;target.focus({preventScroll:true})}
  if(target.id==='main')window.scrollTo(0,0)
  else target.scrollIntoView()
@@ -418,3 +418,5 @@ route()
 
  filter(0)
 })()
+
+group('job',0,n=>all('.jobexample').forEach((el,i)=>{el.hidden=n!==i}))
