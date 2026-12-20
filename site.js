@@ -56,15 +56,38 @@ $('.skip').addEventListener('click',event=>{
 document.addEventListener('focusin',event=>{
  if(!event.target.closest('nav')&&$('#links').classList.contains('open'))menu(false)
 })
+const topics={atp:'Curious about the player ratings?',water:'Planning a Power BI dashboard?',fraud:'How would you reduce false alerts?',parcelas:'What would you add to the field notebook?'}
+const invitation=$('#invitation').textContent
+const share=$('#share-case'),shareText=share.querySelector('span'),shareURL=$('#share-url')
+let resetShare
+share.addEventListener('click',async()=>{
+ const id=location.hash.slice(1)
+ if(!indexById.has(id))return
+ const url='https://jandrogv.github.io/#'+id
+ clearTimeout(resetShare)
+ try{
+  await navigator.clipboard.writeText(url)
+  if(location.hash!=='#'+id)return
+  shareText.textContent='Link copied'
+  resetShare=setTimeout(()=>shareText.textContent='Copy project link',2200)
+ }catch{
+  if(location.hash!=='#'+id)return
+  shareURL.value=url;shareURL.hidden=false;shareURL.focus();shareURL.select()
+ }
+})
 function route(){
  let hash=location.hash.slice(1)
  const study=indexById.has(hash)
  if(study)select(cases.indexOf(indexById.get(hash)),false)
  $('#home').hidden=study
+ $('#invitation').textContent=study?(topics[hash]||invitation):invitation
+ $('#contact-git').hidden=study
+ clearTimeout(resetShare)
+ share.hidden=!study;shareURL.hidden=true;shareText.textContent='Copy project link'
  for(let el of all('.case'))el.hidden=el.id!==hash
  document.title=study?indexById.get(hash).querySelector('h1').textContent+' · Alejandro Gil Villar':'Alejandro Gil Villar · Data Scientist'
  if($('dialog').open)$('dialog').close()
- const target=['about','projects','experience'].includes(hash)?$('#'+hash):$('#main')
+ const target=['about','projects','experience','contact'].includes(hash)?$('#'+hash):$('#main')
  if(location.hash){target.tabIndex=-1;target.focus({preventScroll:true})}
  if(target.id==='main')window.scrollTo(0,0)
  else target.scrollIntoView()
