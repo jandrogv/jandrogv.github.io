@@ -17,12 +17,26 @@ cases.forEach((item,i)=>{
  link.querySelector('p').textContent=item.dataset.summary
  link.querySelector('.stack').textContent=item.dataset.stack
  gallery.append(link)
- label.prepend(number+' / ')
+
  const to=cases[(i+1)%cases.length]
  const next=$('#next-template').content.firstElementChild.cloneNode(true)
  next.href='#'+to.id
  next.querySelector('strong').prepend(to.querySelector('h1').textContent+' ')
- item.prepend($('#back-template').content.cloneNode(true))
+ const nav=item.querySelector('.spreadnav')
+ nav.append($('#back-template').content.cloneNode(true))
+ const step=document.createElement('span')
+ step.textContent=number+' / '+String(cases.length).padStart(2,'0')
+ nav.append(step)
+ for(const dir of [-1,1]){
+  const other=cases[(i+dir+cases.length)%cases.length]
+  const a=document.createElement('a')
+  a.href='#'+other.id
+  a.setAttribute('aria-label',(dir===1?'Next project, ':'Previous project, ')+other.querySelector('h1').textContent)
+  a.className=dir===1?'forward':'previous'
+  a.innerHTML='<svg class="inkicon" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>'
+  nav.append(a)
+ }
+ next.dataset.to=to.id
  if(cases.length>1)item.append(next)
 })
 
@@ -210,3 +224,197 @@ route()
  appear.observe(el)
 })()
 
+
+;(()=>{
+ const plots=[
+ [
+  "La Loma",
+  "Olives",
+  "Picual",
+  1.8,
+  "Drip",
+  "Uneven pressure at the end of the irrigation line.",
+  "Check irrigation by zone",
+  "Clean the main filter",
+  "Measure flow at the end of the line"
+ ],
+ [
+  "El Soto",
+  "Oranges",
+  "Navelina",
+  0.95,
+  "Drip",
+  "The oranges along the boundary are uniform in size.",
+  "Prepare for harvest",
+  "Count the boxes",
+  "Mark the loading point"
+ ],
+ [
+  "Las Eras",
+  "Almonds",
+  "Guara",
+  1.2,
+  "Rainfed",
+  "Grass is sprouting near the entrance.",
+  "Inspect ground cover",
+  "Walk the central rows",
+  "Mark the bare patches"
+ ],
+ [
+  "La Acequia",
+  "Mandarins",
+  "Clemenules",
+  1.65,
+  "Drip",
+  "The north fence has minor damage.",
+  "Check the perimeter fence",
+  "Check the gate",
+  "Tighten the loose mesh"
+ ],
+ [
+  "El Bancal",
+  "Grapes",
+  "Bobal",
+  0.72,
+  "Rainfed",
+  "The soil is more compact near the path.",
+  "Collect soil samples",
+  "Label the bags",
+  "Record the sampling points"
+ ],
+ [
+  "Los Pinos",
+  "Almonds",
+  "Marcona",
+  2.35,
+  "Sprinkler",
+  "The low ground is damp after the rain.",
+  "Check the drains",
+  "Walk the ditch",
+  "Clear branches from the waterway"
+ ]
+]
+ const area=all('[data-area]'), markers=all('[data-farm]'), filters=all('.farmbar button')
+ const picker=$('#farmchoice'), list=$('#plotlist'), field=$('.fieldpicker')
+ let current=0, active=0, typed='', lastKey=0
+ const options=()=>Array.from(list.children)
+ function closeList(){
+   picker.setAttribute('aria-expanded','false')
+   picker.removeAttribute('aria-activedescendant')
+   list.hidden=true
+   typed=''
+ }
+ function highlight(i){
+   active=i
+   const option=$('#plot-option-'+i)
+   options().forEach(o=>o.classList.toggle('highlight',o===option))
+   picker.setAttribute('aria-activedescendant',option.id)
+   if(option.offsetTop<list.scrollTop) list.scrollTop=option.offsetTop-5
+   else if(option.offsetTop+option.offsetHeight>list.scrollTop+list.clientHeight) list.scrollTop=option.offsetTop+option.offsetHeight-list.clientHeight+5
+ }
+ function positionList(){
+   if(list.hidden)return
+   const r=picker.getBoundingClientRect()
+   const below=window.innerHeight-r.bottom-15,above=r.top-15
+   const height=options().length*44+14
+   const up=below<height&&above>below
+   list.style.width=r.width+'px'
+   list.style.left=r.left+'px'
+   list.style.maxHeight=Math.max(54,up?above:below)+'px'
+   list.style.top=(up?r.top-6-list.offsetHeight:r.bottom+6)+'px'
+ }
+ function openList(){
+   list.hidden=false
+   picker.setAttribute('aria-expanded','true')
+   positionList()
+   highlight(current)
+ }
+ picker.onclick=()=>list.hidden?openList():closeList()
+ picker.onkeydown=e=>{
+   const key=e.key
+   if(key==='Tab'){closeList();return}
+   if(e.ctrlKey||e.metaKey)return
+   if(key==='Escape'&&!list.hidden){e.preventDefault();closeList();return}
+   if(key==='Enter'||key===' '){
+     e.preventDefault()
+     if(!e.repeat)list.hidden?openList():choose(active)
+     return
+   }
+   const navi=['Home','End','ArrowDown','ArrowUp']
+   const letter=key.length===1&&/[a-z0-9]/i.test(key)
+   if(!letter&&!navi.includes(key))return
+   e.preventDefault()
+   if(list.hidden)openList()
+   const ids=options().map(o=>Number(o.dataset.index))
+   let index=ids.indexOf(active)
+   if(letter){
+     const now=performance.now()
+     typed=(now-lastKey>700?'':typed)+key.toLowerCase()
+     lastKey=now
+     const matches=i=>plots[i][0].toLowerCase().startsWith(typed)||String(i+1)===typed
+     index=ids.findIndex(matches)
+     if(index<0){typed=key.toLowerCase();index=ids.findIndex(matches)}
+     if(index<0)return
+   }else if(key==='Home')index=0
+   else if(key==='End')index=ids.length-1
+   else index=Math.max(0,Math.min(ids.length-1,index+(key==='ArrowDown'?1:-1)))
+   highlight(ids[index])
+ }
+ list.onpointerdown=e=>{if(e.pointerType==='mouse')e.preventDefault()}
+ list.onmousemove=e=>{
+   const o=e.target.closest('[role=option]')
+   if(o&&Number(o.dataset.index)!==active)highlight(Number(o.dataset.index))
+ }
+ list.onclick=e=>{
+   const o=e.target.closest('[role=option]')
+   if(o){choose(Number(o.dataset.index));picker.focus({preventScroll:true})}
+ }
+ document.addEventListener('pointerdown',e=>{if(!list.hidden&&!field.contains(e.target))closeList()})
+ document.addEventListener('focusin',e=>{if(!list.hidden&&!field.contains(e.target))closeList()})
+ window.addEventListener('resize',positionList)
+ window.addEventListener('scroll',positionList,{passive:true})
+ window.addEventListener('hashchange',closeList)
+ function choose(i){
+   closeList()
+   current=i
+   picker.querySelector('span').textContent=(i+1)+' · '+plots[i][0]
+   options().forEach(o=>o.setAttribute('aria-selected',Number(o.dataset.index)===i))
+
+   markers.forEach((b,j)=>{
+    b.setAttribute('aria-pressed',j===i)
+    area[j].classList.toggle('chosen',j===i)
+   })
+   const [,crop,variety,ha,water,note,task,done,next]=plots[i]
+   const detail=$('#farmdetail')
+   const fields=['.crop','.note','strong','.deadline span','li:first-child span:last-child','li:last-child span:last-child']
+   const values=[crop+' · '+variety+' · '+ha+' ha · '+water,note,task,'Due '+[20,20,19,20,20,19][i]+' Dec 2026',done,next]
+   fields.forEach((s,j)=>{detail.querySelector(s).textContent=values[j]})
+
+ }
+ function filter(k){
+   filters.forEach((b,j)=>b.setAttribute('aria-pressed',j===k))
+   closeList()
+   list.replaceChildren()
+   let total=0
+   plots.forEach(([name,,,ha,water],j)=>{
+     const visible=k===0||(water==='Rainfed')===(k===2)
+     markers[j].hidden=!visible
+     area[j].classList.toggle('muted',!visible)
+     if(!visible)return
+     total+=ha
+     const option=document.createElement('div')
+     option.id='plot-option-'+j
+     option.setAttribute('role','option')
+     option.dataset.index=j
+     option.dataset.number=j+1
+     option.textContent=name
+     list.append(option)
+   })
+   $('#acreage').textContent=list.childElementCount+' plots · '+Number(total.toFixed(2))+' ha'
+   choose(markers[current].hidden?Number(list.firstElementChild.dataset.index):current)
+ }
+ filters.forEach((b,k)=>b.onclick=()=>filter(k))
+ markers.forEach((b,i)=>{b.onclick=area[i].onclick=()=>{if(!b.hidden)choose(i)}})
+
+ filter(0)
+})()
